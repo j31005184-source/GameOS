@@ -1,0 +1,6 @@
+.DS_Store
+node_modules/
+remote/node_modules/
+remote/tunnel-*.log
+remote/cloudflared
+remote/cloudflared.exe

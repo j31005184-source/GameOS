@@ -29,6 +29,11 @@ const APPS = [
     load: () => import('./games/reflex.js'),
   },
   {
+    id: 'remote', name: 'Remote Desktop', tag: 'Stream a PC from GitHub Actions', icon: 'remote',
+    color: '#38bdf8', kind: 'tool', hint: 'Stream a desktop',
+    load: () => import('./apps/remote.js'),
+  },
+  {
     id: 'display', name: 'Display', tag: 'Hz · FPS · frame tuning', icon: 'display',
     color: '#818cf8', kind: 'tool',
     load: () => import('./apps/display.js'),

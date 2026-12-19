@@ -5,6 +5,7 @@ const P = {
   serpent: '<path d="M3.5 17.5c3-6.5 5.5 2 8.5-3.5s5.5 2 8.5-4.5"/><circle cx="20.4" cy="9.5" r="1.1" fill="currentColor" stroke="none"/><path d="M6.5 20.5h4"/>',
   reflex: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.6"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/>',
   display: '<rect x="2.5" y="4" width="19" height="12.5" rx="2"/><path d="M8 20.5h8M12 16.5v4"/><path d="M6 11h3l1.8-3 2.2 5 1.8-3H18"/>',
+  remote: '<rect x="2.5" y="6" width="16" height="11" rx="2"/><path d="M7 20.5h7M10.5 17v3.5"/><path d="M18 10.5a4 4 0 013.8 0M18 7.5a7 7 0 016 0"/>',
   settings: '<path d="M4 6.5h8M16 6.5h4M4 12h3M11 12h9M4 17.5h11M18.5 17.5h1.5"/><circle cx="14" cy="6.5" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="16.5" cy="17.5" r="2"/>',
   home: '<rect x="2" y="7" width="20" height="10" rx="5"/><path d="M7 10v4M5 12h4"/><circle cx="15.5" cy="11" r="1" fill="currentColor" stroke="none"/><circle cx="17.5" cy="13" r="1" fill="currentColor" stroke="none"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',

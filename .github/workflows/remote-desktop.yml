@@ -1,0 +1,452 @@
+name: GameOS Remote Desktop
+
+run-name: GameOS Remote Desktop · ${{ inputs.os }} (${{ inputs.quality }})
+
+defaults:
+  run:
+    shell: bash --noprofile --norc -euo pipefail {0}
+    working-directory: remote
+
+"on":
+  workflow_dispatch:
+    inputs:
+      os:
+        description: Operating system
+        type: choice
+        required: true
+        default: windows-latest
+        options:
+          - windows-latest
+          - ubuntu-latest
+          - macos-latest
+
+      runner:
+        description: A larger runner's label, if your account has one with a GPU. Empty uses the operating system above; hosted runners have no GPU
+        type: string
+        required: false
+
+      username:
+        description: Username
+        type: string
+        required: true
+        default: admin
+
+      password:
+        description: Password
+        type: string
+        required: true
+
+      quality:
+        description: Picture preset
+        type: choice
+        required: true
+        default: gaming
+        options:
+          - gaming
+          - high-refresh
+          - ultra-refresh
+          - low-latency
+          - balanced
+          - sharp
+
+      fps:
+        description: Frame rate cap, when the runner's display is faster than the preset (lifts the cap)
+        type: choice
+        required: true
+        default: preset
+        options:
+          - preset
+          - 60
+          - 90
+          - 120
+          - 144
+          - 165
+          - 240
+
+      codec:
+        description: Video codec
+        type: choice
+        required: true
+        default: auto
+        options:
+          - auto
+          - h264
+          - vp8
+          - vp9
+          - av1
+
+      turn_url:
+        description: TURN server URL, if the runner cannot be reached directly
+        type: string
+        required: false
+
+      turn_username:
+        description: TURN username
+        type: string
+        required: false
+
+      turn_credential:
+        description: TURN password
+        type: string
+        required: false
+
+      tunnel_command:
+        description: Your own tunnel command, if Cloudflare rate limits this repository's quick tunnel. It runs with PORT set, and the first https address it prints is used.
+        type: string
+        required: false
+
+jobs:
+  desktop:
+    name: Desktop
+    runs-on: ${{ inputs.runner || inputs.os }}
+
+    # The environment is what puts the session URL on the run page, so it
+    # has to carry the run id: every run is its own environment.
+    environment:
+      name: ${{ github.run_id }}
+
+    permissions:
+      contents: read
+      deployments: write
+
+    env:
+      PORT: 8080
+      QUALITY: ${{ inputs.quality }}
+      FPS: ${{ inputs.fps }}
+      CODEC: ${{ inputs.codec }}
+      TURN_URL: ${{ inputs.turn_url }}
+      TURN_USER: ${{ inputs.turn_username }}
+      TURN_PASS: ${{ inputs.turn_credential }}
+      GITHUB_TOKEN: ${{ github.token }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      # Built from source instead of downloading a release: nothing to
+      # publish first, and no chance of running a version older than the
+      # code in this repository.
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Start tunnel
+        id: tunnel
+        run: |
+          # Read from the event, not from the step's env: the runner prints
+          # every step's env into the job log, and a tunnel command may
+          # carry a token.
+          TUNNEL_COMMAND="$(jq -r '.inputs.tunnel_command // ""' "$GITHUB_EVENT_PATH")"
+
+          if [ -n "${TUNNEL_COMMAND}" ]; then
+            echo "::add-mask::${TUNNEL_COMMAND}"
+
+            # Any tunnel that forwards ${PORT} and prints its public https
+            # address works here: ngrok, pinggy, localhost.run, bore.
+            bash -c "${TUNNEL_COMMAND}" > tunnel-custom.log 2>&1 &
+
+            CUSTOM_PID=$!
+            TUNNEL_URL=""
+
+            for _ in $(seq 1 600); do
+              TUNNEL_URL="$(grep -oE 'https://[^ "]+' tunnel-custom.log 2>/dev/null | head -n 1 || true)"
+              [ -n "${TUNNEL_URL}" ] && break
+
+              # A command that exited without printing an address is not
+              # going to print one later.
+              if ! kill -0 "${CUSTOM_PID}" 2>/dev/null; then
+                break
+              fi
+
+              sleep 0.5
+            done
+
+            if [ -z "${TUNNEL_URL}" ]; then
+              echo "Your tunnel command printed no https address:" >&2
+              tail -n 20 tunnel-custom.log >&2 || true
+              exit 1
+            fi
+
+            echo "url=${TUNNEL_URL}" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          case "$RUNNER_OS" in
+            Windows)
+              CLOUDFLARED=./cloudflared.exe
+
+              curl -fsSL \
+                "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe" \
+                -o "${CLOUDFLARED}"
+              ;;
+
+            Linux)
+              CLOUDFLARED=./cloudflared
+
+              curl -fsSL \
+                "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64" \
+                -o "${CLOUDFLARED}"
+              ;;
+
+            macOS)
+              CLOUDFLARED=./cloudflared
+
+              curl -fsSL \
+                "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-darwin-arm64.tgz" |
+                tar -xz
+              ;;
+          esac
+
+          chmod +x "${CLOUDFLARED}"
+
+          # Cloudflare rate limits quick tunnels (HTTP 429), usually because
+          # another run is still holding one from the same network. The limit
+          # clears by itself, so the tunnel is retried instead of ending the
+          # run on the first refusal.
+          TUNNEL_URL=""
+
+          for attempt in 1 2 3 4 5 6; do
+            METRICS_PORT="$((8081 + attempt))"
+            LOG="tunnel-${attempt}.log"
+
+            "${CLOUDFLARED}" tunnel \
+              --metrics="localhost:${METRICS_PORT}" \
+              --url "http://localhost:${PORT}" \
+              > "${LOG}" 2>&1 &
+
+            TUNNEL_PID=$!
+            JSON=""
+
+            for _ in $(seq 1 300); do
+              JSON="$(curl -fsS "localhost:${METRICS_PORT}/quicktunnel" 2>/dev/null || true)"
+              [ -n "${JSON}" ] && break
+
+              # A rate limit never answers on the metrics endpoint: it is
+              # written to the log, so the wait ends as soon as it is seen.
+              if grep -q "status 429" "${LOG}" 2>/dev/null; then
+                break
+              fi
+
+              sleep 0.2
+            done
+
+            HOSTNAME=""
+
+            if [ -n "${JSON}" ]; then
+              HOSTNAME="$(jq -r '.hostname // ""' <<< "${JSON}")"
+            fi
+
+            if [ -n "${HOSTNAME}" ]; then
+              TUNNEL_URL="https://${HOSTNAME}"
+              break
+            fi
+
+            echo "Tunnel attempt ${attempt} failed:" >&2
+
+            tail -n 3 "${LOG}" >&2 || true
+
+            kill "${TUNNEL_PID}" 2>/dev/null || true
+            wait "${TUNNEL_PID}" 2>/dev/null || true
+
+            sleep "$((attempt * 15))"
+          done
+
+          if [ -z "${TUNNEL_URL}" ]; then
+            echo "Cloudflare refused every quick tunnel. 429 is its rate limit" >&2
+            echo "on account-less tunnels: cancel any other run of this workflow," >&2
+            echo "wait a couple of minutes and run it again." >&2
+            exit 1
+          fi
+
+          echo "url=${TUNNEL_URL}" >> "$GITHUB_OUTPUT"
+
+      - name: Session link
+        run: |
+          echo "### Remote desktop session" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "${{ steps.tunnel.outputs.url }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "Sign in with the username and password you started this run with, then click **Click to start**." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Setup Linux desktop and audio
+        if: runner.os == 'Linux'
+        run: |
+          sudo rm -rf /var/lib/apt/lists/*
+          sudo apt-get clean
+          sudo apt-get update
+
+          sudo apt-get install -y --no-install-recommends \
+            icewm \
+            xvfb \
+            libx11-6 \
+            libxtst6 \
+            libxfixes3 \
+            pulseaudio \
+            pulseaudio-utils \
+            mesa-utils \
+            libgl1-mesa-dri \
+            libvulkan1
+
+          # The virtual desktop is the preset's size, not a 1080p canvas
+          # scaled down afterwards: at the gaming preset a game drawn by
+          # Mesa's software rasteriser has four times fewer pixels to fill,
+          # and the capture is already the size the encoder sends.
+          case "${QUALITY}" in
+            ultra-refresh) DESKTOP=480x270 ;;
+            high-refresh) DESKTOP=640x360 ;;
+            low-latency) DESKTOP=1280x720 ;;
+            balanced) DESKTOP=1600x900 ;;
+            sharp) DESKTOP=1920x1080 ;;
+            *) DESKTOP=960x540 ;;
+          esac
+
+          echo "Desktop ${DESKTOP} for the ${QUALITY} preset"
+
+          read -r DISPLAY_NUMBER < <(
+            Xvfb \
+              -displayfd 1 \
+              -screen 0 "${DESKTOP}x24" \
+              +extension XTEST \
+              +extension XFIXES \
+              -nolisten tcp
+          )
+
+          # Xvfb has no beam and no vblank, but Mesa still holds a swapping
+          # app to a simulated 60 Hz unless it is told not to: with vsync
+          # off a game is limited by the CPU, not by a made-up refresh rate.
+          export vblank_mode=0
+          export __GL_SYNC_TO_VBLANK=0
+          export MESA_VK_WSI_PRESENT_MODE=immediate
+
+          export DISPLAY=":$DISPLAY_NUMBER"
+          export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+
+          mkdir -p "$XDG_RUNTIME_DIR"
+          chmod 700 "$XDG_RUNTIME_DIR"
+
+          echo "DISPLAY=$DISPLAY" >> "$GITHUB_ENV"
+          echo "XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR" >> "$GITHUB_ENV"
+          echo "vblank_mode=0" >> "$GITHUB_ENV"
+          echo "__GL_SYNC_TO_VBLANK=0" >> "$GITHUB_ENV"
+          echo "MESA_VK_WSI_PRESENT_MODE=immediate" >> "$GITHUB_ENV"
+
+          pulseaudio --start --exit-idle-time=-1
+
+          pactl load-module module-null-sink \
+            sink_name=remote_desktop \
+            sink_properties=device.description=RemoteDesktop
+
+          pactl set-default-sink remote_desktop
+
+          # The runner has no GPU, so Mesa's software rasteriser is the one
+          # the desktop gets: an OpenGL and a Vulkan device, which is what a
+          # game needs to open at all. Into the log so the renderer is known.
+          glxinfo -B 2>/dev/null | head -n 5 || true
+
+          icewm-session &
+
+      # Sound is a bonus: a machine without a loopback device still gets a
+      # desktop, so this step is allowed to end in a warning.
+      - name: Setup Windows audio
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          try {
+            Invoke-WebRequest `
+              https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack45.zip `
+              -OutFile "$env:RUNNER_TEMP\VBCABLE.zip"
+
+            Expand-Archive `
+              "$env:RUNNER_TEMP\VBCABLE.zip" `
+              -DestinationPath "$env:RUNNER_TEMP\VBCABLE" `
+              -Force
+
+            & "$env:RUNNER_TEMP\VBCABLE\VBCABLE_Setup_x64.exe" -i -h
+
+            Start-Service audiosrv
+
+            Install-Module AudioDeviceCmdlets -Force -Confirm:$false -ErrorAction Stop
+            Import-Module AudioDeviceCmdlets
+
+            $cable = Get-AudioDevice -List |
+              Where-Object { $_.Name -like "CABLE Input*" } |
+              Select-Object -First 1
+
+            if (-not $cable) {
+              throw "VB-CABLE playback device not found"
+            }
+
+            Set-AudioDevice -Index $cable.Index
+            Get-AudioDevice -Playback
+          } catch {
+            Write-Warning "No loopback device, the desktop will run without sound: $_"
+          }
+
+      # macOS will not let a process approve its own screen recording, and a
+      # runner has nobody to click the dialog. Writing the permission into
+      # the TCC database is the only way in, and it works only where the
+      # image allows that database to be written. When it does not, the
+      # session says so on the page instead of waiting.
+      - name: Grant screen recording (macOS)
+        if: runner.os == 'macOS'
+        continue-on-error: true
+        run: |
+          DB="/Library/Application Support/com.apple.TCC/TCC.db"
+
+          # Two permissions, not one: Screen Recording lets the app see the
+          # desktop, Accessibility lets it move the mouse and type into it.
+          # Granting one is a picture that nothing can drive.
+          WRITABLE=1
+
+          for SERVICE in kTCCServiceScreenCapture kTCCServiceAccessibility; do
+            for CLIENT in com.github.Electron os-in-browser; do
+              if ! sudo sqlite3 "${DB}" \
+                "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, csreq, policy_id, indirect_object_identifier_type, indirect_object_identifier, indirect_object_code_identity, flags, last_modified) VALUES ('${SERVICE}', '${CLIENT}', 0, 2, 2, 1, NULL, NULL, 0, 'UNUSED', NULL, 0, strftime('%s', 'now'));"; then
+                WRITABLE=0
+              fi
+            done
+          done
+
+          if [ "${WRITABLE}" = 0 ]; then
+            echo "The TCC database is read-only on this image: macOS will refuse the screen and the input." >&2
+          fi
+
+          sudo sqlite3 "${DB}" \
+            "SELECT service, client, auth_value FROM access WHERE service LIKE 'kTCCServiceScreenCapture' OR service LIKE 'kTCCServiceAccessibility';" \
+            || true
+
+      - name: Run remote desktop
+        env:
+          TUNNEL_URL: ${{ steps.tunnel.outputs.url }}
+        run: |
+          # Read here instead of carried in this step's env: the runner
+          # prints every step's env into the job log, and the log of a public
+          # repository is public.
+          REMOTE_USER="$(jq -r '.inputs.username // ""' "$GITHUB_EVENT_PATH")"
+          echo "::add-mask::${REMOTE_USER}"
+          export REMOTE_USER
+
+          REMOTE_PASS="$(jq -r '.inputs.password // ""' "$GITHUB_EVENT_PATH")"
+          echo "::add-mask::${REMOTE_PASS}"
+          export REMOTE_PASS
+
+          case "$RUNNER_OS" in
+            Linux)
+              # The runner has no usable sandbox for a Chromium that was
+              # installed by npm rather than by the package manager.
+              npx electron . --no-sandbox
+              ;;
+
+            Windows)
+              npx electron .
+              ;;
+
+            macOS)
+              npx electron .
+              ;;
+          esac

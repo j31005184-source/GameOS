@@ -1604,6 +1604,182 @@ html[data-wall="plain"] .wallpaper::after {
   gap: 6px;
 }
 
+/* ------------------------------------------------------------ Remote Desktop */
+
+.remote-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 2px 4px;
+}
+.remote-hero h1 {
+  margin: 2px 0 0;
+  font-size: clamp(24px, 6.5vw, 36px);
+  line-height: 1.02;
+  letter-spacing: -.03em;
+  font-weight: 900;
+}
+.remote-hero p {
+  margin: 0;
+  max-width: 64ch;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+.remote-hero strong {
+  color: var(--text);
+  font-weight: 700;
+}
+.remote-open-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.remote-open-row .text-input {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.text-input {
+  width: 100%;
+  min-height: 42px;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: rgba(2, 4, 10, .5);
+  border: 1px solid var(--line);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 12px;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.text-input::placeholder {
+  color: var(--dim);
+}
+.text-input:focus {
+  outline: none;
+  border-color: rgba(var(--accent-rgb), .5);
+  box-shadow: 0 0 0 2px rgba(var(--accent-rgb), .12);
+}
+.remote-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+a.btn {
+  text-decoration: none;
+}
+.btn.disabled,
+.btn:disabled {
+  opacity: .42;
+  cursor: default;
+}
+.remote-steps {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+.remote-steps li::marker {
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 10px;
+}
+.remote-steps strong {
+  color: var(--text);
+  font-weight: 700;
+}
+.remote-steps a {
+  color: var(--accent);
+  text-decoration: none;
+  border-bottom: 1px solid rgba(var(--accent-rgb), .35);
+}
+.remote-steps em {
+  color: var(--text);
+  font-style: normal;
+  font-weight: 600;
+}
+.remote-steps code,
+.remote-code {
+  font-family: var(--mono);
+  font-size: 10.5px;
+}
+.remote-code {
+  margin: 0;
+  padding: 10px 12px;
+  overflow-x: auto;
+  border-radius: 12px;
+  background: rgba(2, 4, 10, .55);
+  border: 1px solid var(--line);
+  color: var(--text);
+  line-height: 1.6;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.remote-guide {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+.remote-guide > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+}
+.remote-guide kbd {
+  flex: none;
+}
+.remote-guide span {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.remote-presets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+.remote-presets > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .035);
+  border: 1px solid var(--line);
+}
+.remote-presets strong {
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: .04em;
+  font-weight: 700;
+}
+.remote-presets span {
+  color: var(--muted);
+  font-size: 10.5px;
+  line-height: 1.35;
+}
+#r-state[data-state="ready"] {
+  color: var(--good);
+}
+.app-remote code {
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 10.5px;
+}
+.field-help code {
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 10px;
+}
+
 /* ------------------------------------------------------------- Mode flags */
 
 body.perf .window {

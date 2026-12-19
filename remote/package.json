@@ -1,0 +1,19 @@
+{
+	"name": "gameos-remote",
+	"version": "1.0.0",
+	"description": "GameOS Remote Desktop: a desktop in a browser tab on a GitHub Actions runner",
+	"main": "app/main.js",
+	"type": "commonjs",
+	"scripts": {
+		"start": "electron ."
+	},
+	"dependencies": {
+		"@octokit/action": "^8.0.4",
+		"express": "^5.1.0",
+		"native-apis": "^1.0.7",
+		"ws": "^8.18.3"
+	},
+	"devDependencies": {
+		"electron": "^43.6.0"
+	}
+}

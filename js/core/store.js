@@ -13,6 +13,7 @@ const DEFAULTS = {
   frameCap: 0,        // 0 = follow the display, else 60 / 90 / 120 / 144 / 165 / 240
   renderScale: 1,     // 0.5 – 1.0, lower = fewer pixels = more frames
   bootSeen: false,
+  remoteUrl: '',      // last Remote Desktop session link
 };
 
 const ACCENTS = ['cyan', 'magenta', 'lime', 'amber', 'violet'];
