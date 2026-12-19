@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en" data-accent="cyan" data-wall="aurora">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#05070f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="color-scheme" content="dark">
+<title>GameOS — Desktop for Gaming</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="boot" id="boot" role="status" aria-live="polite">
+  <div class="boot-inner">
+    <div class="boot-mark" aria-hidden="true">
+      <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="6" y="20" width="52" height="27" rx="13.5"/>
+        <path d="M18 29v9M13.5 33.5h9"/>
+        <circle cx="43" cy="30" r="2.4" fill="currentColor" stroke="none"/>
+        <circle cx="48.5" cy="36" r="2.4" fill="currentColor" stroke="none"/>
+        <path d="M23 11l4 5M41 11l-4 5"/>
+      </svg>
+    </div>
+    <div class="boot-name">GAME<span>OS</span></div>
+    <div class="boot-tag">A desktop built for frames.</div>
+    <div class="boot-track"><div class="boot-bar" id="boot-bar"></div></div>
+    <div class="boot-lines" id="boot-lines"></div>
+    <div class="boot-skip">Tap to skip</div>
+  </div>
+</div>
+
+<div class="shell" id="shell">
+  <header class="topbar" id="topbar">
+    <button class="start-btn" id="start-btn" aria-label="Open GameOS home" aria-haspopup="dialog">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="10" rx="5"/><path d="M7 10v4M5 12h4"/><circle cx="15.5" cy="11" r="1" fill="currentColor" stroke="none"/><circle cx="17.5" cy="13" r="1" fill="currentColor" stroke="none"/></svg>
+      </span>
+      <span class="brand-text">Game<span>OS</span></span>
+    </button>
+    <div class="topbar-title" id="topbar-title">Home</div>
+    <div class="topbar-right">
+      <button class="perf-pill" id="perf-pill" title="Display clock and live game frame rate — tap to toggle the readout">
+        <span class="perf-dot" id="perf-dot"></span>
+        <span id="perf-hz">— Hz</span>
+        <span class="perf-sep" id="perf-sep">·</span>
+        <span id="perf-fps">— FPS</span>
+      </button>
+      <div class="clock" id="clock">--:--</div>
+    </div>
+  </header>
+
+  <main class="workspace" id="workspace">
+    <div class="wallpaper" id="wallpaper" aria-hidden="true"></div>
+    <div class="windows" id="windows"></div>
+    <div class="empty-hint" id="empty-hint">
+      <div class="empty-mark">GAME<span>OS</span></div>
+      <p>Your desktop is running at the display's refresh rate.</p>
+      <p class="empty-sub">Open Start for the games, or tap a title in the dock.</p>
+      <div class="empty-keys">
+        <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move</span>
+        <span><kbd>Space</kbd> / click fire</span>
+        <span><kbd>Esc</kbd> leave focus mode</span>
+      </div>
+    </div>
+  </main>
+
+  <footer class="dock" id="dock" aria-label="Dock"></footer>
+</div>
+
+<div class="launcher hidden" id="launcher" role="dialog" aria-modal="true" aria-label="GameOS home">
+  <div class="launcher-top">
+    <div class="launcher-date">
+      <div class="launcher-time" id="launcher-time">--:--</div>
+      <div class="launcher-day" id="launcher-day">Loading date…</div>
+    </div>
+    <button class="icon-btn" id="launcher-close" aria-label="Close home">✕</button>
+  </div>
+  <div class="launcher-scroll">
+    <div class="launcher-hero">
+      <div class="eyebrow">GAMEOS · SESSION READY</div>
+      <h1>Pick your next run.</h1>
+      <p>Real games, a real desktop shell, and a display pipeline that follows your screen's clock — not a video stream.</p>
+      <div class="hero-chips">
+        <span class="chip" id="hero-hz">Detecting display…</span>
+        <span class="chip">No downloads</span>
+        <span class="chip">Gamepad ready</span>
+      </div>
+    </div>
+    <div class="section-label">Games</div>
+    <div class="launcher-grid" id="launcher-games"></div>
+    <div class="section-label">System</div>
+    <div class="launcher-grid launcher-grid-tools" id="launcher-tools"></div>
+  </div>
+  <div class="launcher-foot" id="launcher-system"></div>
+</div>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<noscript><div class="noscript">GameOS needs JavaScript to run.</div></noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
